@@ -14,8 +14,9 @@ only), and adds:
     pipelines read different trigger notes with different prompts, so this
     flags patients for manual review; it changes no label.
 
-Each label is null when a higher-precedence input is unresolved (failed,
-not_run or partial review, or the patient is missing from one file).
+Unresolved primary labels default to prad. The definitive label remains
+null when a higher-precedence input is unresolved (failed, not_run or
+partial review, or the patient is missing from one file).
 
 Every input's `<prefix>_labels.meta.parquet` must record the gate and
 criteria versions the current code would write: stale labels raise with a
@@ -38,7 +39,8 @@ from tasks.trial_guard import TRIAL_GUARD_VERSION
 
 # v2: adds primary_label_definitive, small_cell_discordant, the input version
 # check and the meta sidecar.
-PRIMARY_SUBTYPE_VERSION = "primary-subtype-v2"
+# v3: fills unresolved primary_label values with prad.
+PRIMARY_SUBTYPE_VERSION = "primary-subtype-v3"
 
 # Columns both NEPC and AVPC write; prefixed so the join keeps both.
 SHARED_COLUMNS = ("review_status", "gate_rejections")
@@ -108,7 +110,9 @@ def _cascade(nepc_positive, nepc_negative):
     )
 
 
-PRIMARY_LABEL = _cascade(pl.col("nepc_status") == "nepc", pl.col("nepc_status") == "non_nepc")
+PRIMARY_LABEL = _cascade(
+    pl.col("nepc_status") == "nepc", pl.col("nepc_status") == "non_nepc"
+).fill_null("prad")
 PRIMARY_LABEL_DEFINITIVE = _cascade(pl.col("nepc_t1") == True, pl.col("nepc_t1") == False)  # noqa: E712
 SMALL_CELL_DISCORDANT = (
     ((pl.col("c1_met") == True) | (pl.col("avpc_adj_c1_met") == True))  # noqa: E712

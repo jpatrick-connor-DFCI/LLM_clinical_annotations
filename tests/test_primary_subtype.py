@@ -50,7 +50,7 @@ def test_labels_and_discordance(paths):
     assert list(merged.columns[:4]) == list(ps.LEADING)
     assert {m: by[m]["primary_label"] for m in PATIENTS} == {
         1: "nepc", 2: "nepc", 3: "avpc", 4: "avpc_adjacent", 5: "prad",
-        6: None, 7: None, 8: "nepc"}
+        6: "prad", 7: "prad", 8: "nepc"}
     assert {m: by[m]["primary_label_definitive"] for m in PATIENTS} == {
         1: "nepc", 2: "avpc", 3: "avpc", 4: "avpc_adjacent", 5: "prad",
         6: None, 7: None, 8: None}

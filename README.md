@@ -229,15 +229,14 @@ metadata records `adjacent_criteria_version` alongside the strict versions.
 
 `notebooks/prostate_subtype/primary_subtype.ipynb` merges the full NEPC, AVPC, and AVPC-adjacent
 label tables into `primary_subtype_labels.parquet`. It makes no LLM calls; the
-logic is in `tasks/primary_subtype.py`. It adds `primary_label`, in precedence
-order NEPC > AVPC >
-AVPC-adjacent > PRAD: `nepc` if NEPC is positive, else `avpc` if `is_avpc`,
-else `avpc_adjacent` if `is_avpc_adjacent`, else `prad` (formerly
-`conventional`). A patient gets a lower label only when every higher-precedence
-label resolved negative. If any of the three pipelines failed, did not run,
-only partly ran, or lacks the patient, `primary_label` stays null.
-`primary_label_definitive` applies the same cascade to `nepc_t1` (definitive
-pathology NEPC) instead of broad `nepc_status`. `small_cell_discordant` flags
+logic is in `tasks/primary_subtype.py`. It adds one `primary_label`, in precedence
+order `nepc_t1` > `nepc_t2` > `nepc_t3` > `avpc` > `prad`, using the highest
+pathology tier in `nepc_tier`. Set `INCLUDE_AVPC_ADJACENT = True` in the notebook
+(or `include_avpc_adjacent=True` in `build`) to insert `avpc_adjacent` after
+`avpc`, before `prad`; the option defaults to false. Source adjacent flags are
+retained either way. Tier `t4`, unclassified, and missing NEPC tiers fall
+through to AVPC / optional adjacent / PRAD. Null inputs fall through to the
+next positive label, with `prad` as the default. `small_cell_discordant` flags
 patients whose AVPC C1 small-cell finding NEPC did not label, for manual
 review. Stale input labels (gate or criteria versions older than the code)
 raise; re-run that pipeline with `--rebuild-labels-only`. A

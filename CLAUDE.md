@@ -200,8 +200,9 @@ review cannot establish a reference negative; unsupported flags remain null.
 
 `nepc_status` retains its legacy broad NE-evidence meaning and
 `has_stated_nepc_dx` still accepts clinical assertions. Neither is the
-pathology-defined definitive group. `primary_label` continues to use broad
-`nepc_status` for compatibility; `primary_label_definitive` keys on `nepc_t1`.
+pathology-defined definitive group. `primary_label` uses `nepc_tier` for
+`nepc_t1` / `nepc_t2` / `nepc_t3`, followed by AVPC and PRAD; AVPC-adjacent
+is optionally inserted between AVPC and PRAD.
 
 Evidence v3 adds adenocarcinoma/histology triggers; prompt v4 adds
 `prostate_adenocarcinoma` and requests pathology context. Migration requires
@@ -449,16 +450,17 @@ the task's runner with `--provider PROVIDER`. `disease_course.ipynb` additionall
 builders (`RUN_BUILDERS`). The exception is
 `primary_subtype.ipynb`, which makes no LLM calls. Its logic lives in
 `tasks/primary_subtype.py`. It full-joins `nepc_labels`, `avpc_labels` and
-`avpc_adjacent_labels` and adds three columns:
+`avpc_adjacent_labels` and adds two columns:
 
-- `primary_label` (`nepc` > `avpc` > `avpc_adjacent` > `prad`; `prad` was
-  formerly `conventional`), keyed on broad `nepc_status`.
-- `primary_label_definitive`, the same cascade keyed on `nepc_t1`.
+- `primary_label` (`nepc_t1` > `nepc_t2` > `nepc_t3` > `avpc` > `prad`),
+  keyed on `nepc_tier`. `include_avpc_adjacent=True` inserts `avpc_adjacent`
+  after AVPC, before PRAD; the default is false. Source flags are retained.
 - `small_cell_discordant`, which flags AVPC/adjacent C1 small-cell findings
   that NEPC did not label `nepc`. It is diagnostic only.
 
-Each label is null whenever a higher-precedence label is unresolved. Each
-input's `labels.meta` must match the current gate/criteria/review-policy
+Tier `t4`, unclassified, and missing tiers use the AVPC / optional adjacent /
+PRAD fallback. Null inputs fall through to the next positive label, defaulting
+to `prad`. Each input's `labels.meta` must match the current gate/criteria/review-policy
 versions, otherwise it raises with a `--rebuild-labels-only` hint.
 `primary_subtype_labels.meta.parquet` records each input's path, sha256 and
 label meta.

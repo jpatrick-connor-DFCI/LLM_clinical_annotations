@@ -14,23 +14,27 @@ def _write(tmp_path, name, rows, versions=None):
     return path
 
 
-# mrn: (nepc_status, nepc_t1, is_avpc, c1_met, is_avpc_adjacent, adj_c1)
+# mrn: (nepc_status, nepc_tier, is_avpc, c1_met, is_avpc_adjacent, adj_c1)
 PATIENTS = {
-    1: ("nepc", True, True, True, True, True),        # definitive NEPC
-    2: ("nepc", False, True, False, True, False),     # broad-only NE evidence, AVPC
-    3: ("non_nepc", False, True, True, True, True),   # small-cell C1, NEPC missed it
-    4: ("non_nepc", False, False, False, True, False),
-    5: ("non_nepc", False, False, False, False, False),
+    1: ("nepc", "t1", True, True, True, True),       # definitive NEPC
+    2: ("nepc", "t2", True, False, True, False),     # t2 outranks AVPC
+    3: ("non_nepc", "unclassified", True, True, True, True),
+    4: ("non_nepc", "unclassified", False, False, True, False),
+    5: ("non_nepc", "t4", False, False, False, False),
     6: (None, None, False, False, False, False),      # NEPC review incomplete
-    7: ("non_nepc", False, None, None, None, None),   # AVPC review incomplete
-    8: ("nepc", None, None, None, None, None),        # partial review, positive stands
+    7: ("non_nepc", "unclassified", None, None, None, None),
+    8: ("nepc", "t3", True, False, True, False),     # t3 outranks AVPC
+    9: ("non_nepc", "t4", True, False, True, False), # t4 does not outrank AVPC
+    10: ("nepc", "unclassified", False, False, False, False), # broad-only evidence
+    11: (None, None, True, False, True, False),       # missing tier falls through
+    12: (None, None, None, None, True, False),        # optional adjacent fallback
 }
 
 
 @pytest.fixture
 def paths(tmp_path):
     nepc = [{"DFCI_MRN": m, "review_status": "ok", "gate_rejections": [], "nepc_status": s,
-             "nepc_t1": t1} for m, (s, t1, *_) in PATIENTS.items()]
+             "nepc_tier": tier} for m, (s, tier, *_) in PATIENTS.items()]
     avpc = [{"DFCI_MRN": m, "review_status": "ok", "gate_rejections": [], "is_avpc": a,
              "c1_met": c1, "c1_quote": "small cell carcinoma" if c1 else None}
             for m, (_, _, a, c1, _, _) in PATIENTS.items()]
@@ -44,16 +48,18 @@ def paths(tmp_path):
             "arlpc": _write(tmp_path, "arlpc", arlpc)}
 
 
-def test_labels_and_discordance(paths):
-    merged, inputs = ps.build(paths)
+@pytest.mark.parametrize("include_adjacent", [False, True])
+def test_labels_and_discordance(paths, include_adjacent):
+    merged, inputs = ps.build(paths, include_avpc_adjacent=include_adjacent)
     by = {r["DFCI_MRN"]: r for r in merged.iter_rows(named=True)}
-    assert list(merged.columns[:4]) == list(ps.LEADING)
+    assert list(merged.columns[:3]) == list(ps.LEADING)
+    assert "primary_label_definitive" not in merged.columns
+    adjacent_label = "avpc_adjacent" if include_adjacent else "prad"
     assert {m: by[m]["primary_label"] for m in PATIENTS} == {
-        1: "nepc", 2: "nepc", 3: "avpc", 4: "avpc_adjacent", 5: "prad",
-        6: "prad", 7: "prad", 8: "nepc"}
-    assert {m: by[m]["primary_label_definitive"] for m in PATIENTS} == {
-        1: "nepc", 2: "avpc", 3: "avpc", 4: "avpc_adjacent", 5: "prad",
-        6: None, 7: None, 8: None}
+        1: "nepc_t1", 2: "nepc_t2", 3: "avpc", 4: adjacent_label, 5: "prad",
+        6: "prad", 7: "prad", 8: "nepc_t3", 9: "avpc", 10: "prad",
+        11: "avpc", 12: adjacent_label}
+    assert by[4]["is_avpc_adjacent"] is True
     assert [m for m in PATIENTS if by[m]["small_cell_discordant"]] == [3]
     assert ps.small_cell_discordance(merged)["DFCI_MRN"].to_list() == [3]
     # ARLPC is a left join: patient 99 is not added.

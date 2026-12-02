@@ -4,19 +4,17 @@ No LLM calls. Reads `nepc_labels`, `avpc_labels` and `avpc_adjacent_labels`
 (full join on DFCI_MRN) plus optional `arlpc_labels` (left join, annotation
 only), and adds:
 
-  - `primary_label`: nepc > avpc > avpc_adjacent > prad, keyed on the broad
-    `nepc_status` (any gated NE evidence, including t3 and IHC-only).
-  - `primary_label_definitive`: the same cascade keyed on `nepc_t1`
-    (pathology-defined definitive NEPC). Broad-only NE patients fall through
-    to the AVPC / adjacent / prad branches.
+  - `primary_label`: nepc_t1 > nepc_t2 > nepc_t3 > avpc > prad.
+    `include_avpc_adjacent=True` inserts avpc_adjacent after avpc.
+    NEPC uses `nepc_tier`, which already selects the highest pathology tier.
   - `small_cell_discordant`: AVPC C1 (or adjacent C1) says small-cell
     histology but the NEPC pipeline did not label the patient nepc. The two
     pipelines read different trigger notes with different prompts, so this
     flags patients for manual review; it changes no label.
 
-Unresolved primary labels default to prad. The definitive label remains
-null when a higher-precedence input is unresolved (failed, not_run or
-partial review, or the patient is missing from one file).
+Null inputs fall through to the next positive label, with prad as the default.
+The t4 tier and unclassified NEPC results use the AVPC / optional adjacent /
+prad fallback. All source flags are retained for inspection.
 
 Every input's `<prefix>_labels.meta.parquet` must record the gate and
 criteria versions the current code would write: stale labels raise with a
@@ -37,10 +35,8 @@ from tasks.avpc_adjacent import run_avpc_adjacent_extraction as adjacent_runner
 from tasks.nepc import run_nepc_extraction as nepc_runner
 from tasks.trial_guard import TRIAL_GUARD_VERSION
 
-# v2: adds primary_label_definitive, small_cell_discordant, the input version
-# check and the meta sidecar.
-# v3: fills unresolved primary_label values with prad.
-PRIMARY_SUBTYPE_VERSION = "primary-subtype-v3"
+# v4: one tier-based primary label, with optional AVPC-adjacent precedence.
+PRIMARY_SUBTYPE_VERSION = "primary-subtype-v4"
 
 # Columns both NEPC and AVPC write; prefixed so the join keeps both.
 SHARED_COLUMNS = ("review_status", "gate_rejections")
@@ -97,32 +93,27 @@ def read_labels(name, path, check_versions=True):
     return frame, meta
 
 
-def _cascade(nepc_positive, nepc_negative):
-    # Null comparisons are null, which `when` treats as false: unresolved
-    # inputs fall through to the null otherwise.
-    is_avpc, is_adjacent = pl.col("is_avpc"), pl.col("is_avpc_adjacent")
-    return (
-        pl.when(nepc_positive).then(pl.lit("nepc"))
-        .when(nepc_negative & is_avpc).then(pl.lit("avpc"))
-        .when(nepc_negative & is_avpc.not_() & is_adjacent).then(pl.lit("avpc_adjacent"))
-        .when(nepc_negative & is_avpc.not_() & is_adjacent.not_()).then(pl.lit("prad"))
-        .otherwise(pl.lit(None, dtype=pl.Utf8))
+def primary_label_expr(include_avpc_adjacent=False):
+    """Select the highest NEPC tier, then AVPC, optional adjacent, or PRAD."""
+    cascade = (
+        pl.when(pl.col("nepc_tier").is_in(["t1", "t2", "t3"]))
+        .then(pl.concat_str([pl.lit("nepc_"), pl.col("nepc_tier")]))
+        .when(pl.col("is_avpc")).then(pl.lit("avpc"))
     )
+    if include_avpc_adjacent:
+        cascade = cascade.when(pl.col("is_avpc_adjacent")).then(pl.lit("avpc_adjacent"))
+    return cascade.otherwise(pl.lit("prad"))
 
 
-PRIMARY_LABEL = _cascade(
-    pl.col("nepc_status") == "nepc", pl.col("nepc_status") == "non_nepc"
-).fill_null("prad")
-PRIMARY_LABEL_DEFINITIVE = _cascade(pl.col("nepc_t1") == True, pl.col("nepc_t1") == False)  # noqa: E712
 SMALL_CELL_DISCORDANT = (
     ((pl.col("c1_met") == True) | (pl.col("avpc_adj_c1_met") == True))  # noqa: E712
     & (pl.col("nepc_status").fill_null("") != "nepc")
 ).fill_null(False)
 
-LEADING = ("DFCI_MRN", "primary_label", "primary_label_definitive", "small_cell_discordant")
+LEADING = ("DFCI_MRN", "primary_label", "small_cell_discordant")
 
 
-def merge_labels(nepc, avpc, adjacent, arlpc=None):
+def merge_labels(nepc, avpc, adjacent, arlpc=None, *, include_avpc_adjacent=False):
     """Full-join the three required tables, add the label columns, left-join ARLPC."""
     frames = (("nepc", nepc), ("avpc", avpc), ("avpc_adjacent", adjacent))
     for i, (name_a, a) in enumerate(frames):
@@ -135,8 +126,7 @@ def merge_labels(nepc, avpc, adjacent, arlpc=None):
         nepc.join(avpc, on="DFCI_MRN", how="full", coalesce=True)
         .join(adjacent, on="DFCI_MRN", how="full", coalesce=True)
         .with_columns(
-            PRIMARY_LABEL.alias("primary_label"),
-            PRIMARY_LABEL_DEFINITIVE.alias("primary_label_definitive"),
+            primary_label_expr(include_avpc_adjacent).alias("primary_label"),
             SMALL_CELL_DISCORDANT.alias("small_cell_discordant"),
         )
         .select(*LEADING, pl.exclude(*LEADING))
@@ -161,7 +151,7 @@ def small_cell_discordance(merged):
     )
 
 
-def build(paths, check_versions=True):
+def build(paths, check_versions=True, *, include_avpc_adjacent=False):
     """Read and merge. `paths` maps pipeline name -> labels path; arlpc optional.
 
     Returns ``(merged, inputs)``; `inputs` maps name -> {path, sha256, meta}.
@@ -178,7 +168,7 @@ def build(paths, check_versions=True):
         inputs[name] = {"path": str(Path(path).resolve()), "sha256": file_sha256(path),
                         "meta": meta}
     merged = merge_labels(frames["nepc"], frames["avpc"], frames["avpc_adjacent"],
-                          frames.get("arlpc"))
+                          frames.get("arlpc"), include_avpc_adjacent=include_avpc_adjacent)
     return merged, inputs
 
 

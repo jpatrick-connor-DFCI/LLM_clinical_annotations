@@ -5,18 +5,19 @@ No LLM calls. Reads `nepc_labels`, `avpc_labels` and `avpc_adjacent_labels`
 only), and adds:
 
   - `primary_label`: nepc_t1 > nepc_t2 > nepc_t3 > avpc > prad.
-    `include_avpc_adjacent=True` inserts avpc_adjacent after avpc.
     NEPC uses `nepc_tier`, which already selects the highest pathology tier.
     AVPC includes a positive `is_avpc` or the adjacent pipeline's validated
-    explicit statement (`avpc_adj_a4_statement_met`), regardless of the option.
+    explicit statement (`avpc_adj_a4_statement_met`).
+  - `primary_label_with_avpc_adjacent`: the same precedence, with
+    avpc_adjacent inserted after avpc and before prad. Both labels are always written.
   - `small_cell_discordant`: AVPC C1 (or adjacent C1) says small-cell
     histology but the NEPC pipeline did not label the patient nepc. The two
     pipelines read different trigger notes with different prompts, so this
     flags patients for manual review; it changes no label.
 
 Null inputs fall through to the next positive label, with prad as the default.
-The t4 tier and unclassified NEPC results use the AVPC / optional adjacent /
-prad fallback. All source flags are retained for inspection.
+The t4 tier and unclassified NEPC results use the AVPC / prad fallback,
+including adjacent in the second label. All source flags are retained for inspection.
 
 Every input's `<prefix>_labels.meta.parquet` must record the gate and
 criteria versions the current code would write: stale labels raise with a
@@ -37,8 +38,8 @@ from tasks.avpc_adjacent import run_avpc_adjacent_extraction as adjacent_runner
 from tasks.nepc import run_nepc_extraction as nepc_runner
 from tasks.trial_guard import TRIAL_GUARD_VERSION
 
-# v5: validated explicit AVPC statements count as main AVPC during compilation.
-PRIMARY_SUBTYPE_VERSION = "primary-subtype-v5"
+# v6: always write primary labels both without and with AVPC-adjacent.
+PRIMARY_SUBTYPE_VERSION = "primary-subtype-v6"
 
 # Columns both NEPC and AVPC write; prefixed so the join keeps both.
 SHARED_COLUMNS = ("review_status", "gate_rejections")
@@ -113,10 +114,10 @@ SMALL_CELL_DISCORDANT = (
     & (pl.col("nepc_status").fill_null("") != "nepc")
 ).fill_null(False)
 
-LEADING = ("DFCI_MRN", "primary_label", "small_cell_discordant")
+LEADING = ("DFCI_MRN", "primary_label", "primary_label_with_avpc_adjacent", "small_cell_discordant")
 
 
-def merge_labels(nepc, avpc, adjacent, arlpc=None, *, include_avpc_adjacent=False):
+def merge_labels(nepc, avpc, adjacent, arlpc=None):
     """Full-join the three required tables, add the label columns, left-join ARLPC."""
     frames = (("nepc", nepc), ("avpc", avpc), ("avpc_adjacent", adjacent))
     for i, (name_a, a) in enumerate(frames):
@@ -129,7 +130,8 @@ def merge_labels(nepc, avpc, adjacent, arlpc=None, *, include_avpc_adjacent=Fals
         nepc.join(avpc, on="DFCI_MRN", how="full", coalesce=True)
         .join(adjacent, on="DFCI_MRN", how="full", coalesce=True)
         .with_columns(
-            primary_label_expr(include_avpc_adjacent).alias("primary_label"),
+            primary_label_expr().alias("primary_label"),
+            primary_label_expr(True).alias("primary_label_with_avpc_adjacent"),
             SMALL_CELL_DISCORDANT.alias("small_cell_discordant"),
         )
         .select(*LEADING, pl.exclude(*LEADING))
@@ -154,7 +156,7 @@ def small_cell_discordance(merged):
     )
 
 
-def build(paths, check_versions=True, *, include_avpc_adjacent=False):
+def build(paths, check_versions=True):
     """Read and merge. `paths` maps pipeline name -> labels path; arlpc optional.
 
     Returns ``(merged, inputs)``; `inputs` maps name -> {path, sha256, meta}.
@@ -171,7 +173,7 @@ def build(paths, check_versions=True, *, include_avpc_adjacent=False):
         inputs[name] = {"path": str(Path(path).resolve()), "sha256": file_sha256(path),
                         "meta": meta}
     merged = merge_labels(frames["nepc"], frames["avpc"], frames["avpc_adjacent"],
-                          frames.get("arlpc"), include_avpc_adjacent=include_avpc_adjacent)
+                          frames.get("arlpc"))
     return merged, inputs
 
 

@@ -27,7 +27,7 @@ PATIENTS = {
     9: ("non_nepc", "t4", True, False, True, False), # t4 does not outrank AVPC
     10: ("nepc", "unclassified", False, False, False, False), # broad-only evidence
     11: (None, None, True, False, True, False),       # missing tier falls through
-    12: (None, None, None, None, True, False),        # optional adjacent fallback
+    12: (None, None, None, None, True, False),        # adjacent fallback in the second label
 }
 
 
@@ -49,14 +49,16 @@ def paths(tmp_path):
             "arlpc": _write(tmp_path, "arlpc", arlpc)}
 
 
-@pytest.mark.parametrize("include_adjacent", [False, True])
-def test_labels_and_discordance(paths, include_adjacent):
-    merged, inputs = ps.build(paths, include_avpc_adjacent=include_adjacent)
+@pytest.mark.parametrize("label_column,include_adjacent", [
+    ("primary_label", False), ("primary_label_with_avpc_adjacent", True),
+])
+def test_labels_and_discordance(paths, label_column, include_adjacent):
+    merged, inputs = ps.build(paths)
     by = {r["DFCI_MRN"]: r for r in merged.iter_rows(named=True)}
-    assert list(merged.columns[:3]) == list(ps.LEADING)
+    assert list(merged.columns[:4]) == list(ps.LEADING)
     assert "primary_label_definitive" not in merged.columns
     adjacent_label = "avpc_adjacent" if include_adjacent else "prad"
-    assert {m: by[m]["primary_label"] for m in PATIENTS} == {
+    assert {m: by[m][label_column] for m in PATIENTS} == {
         1: "nepc_t1", 2: "nepc_t2", 3: "avpc", 4: adjacent_label, 5: "prad",
         6: "prad", 7: "prad", 8: "nepc_t3", 9: "avpc", 10: "prad",
         11: "avpc", 12: adjacent_label}
@@ -69,8 +71,10 @@ def test_labels_and_discordance(paths, include_adjacent):
     assert {"nepc_review_status", "avpc_review_status", "nepc_gate_rejections"} <= set(merged.columns)
 
 
-@pytest.mark.parametrize("include_adjacent", [False, True])
-def test_explicit_avpc_statements_promote_main_label(paths, include_adjacent):
+@pytest.mark.parametrize("label_column,include_adjacent", [
+    ("primary_label", False), ("primary_label_with_avpc_adjacent", True),
+])
+def test_explicit_avpc_statements_promote_main_label(paths, label_column, include_adjacent):
     # Include positive statements with negative, null, and missing main AVPC inputs.
     statements = [1, 2, 4, 8, 12]
     adjacent = pl.read_parquet(paths["avpc_adjacent"]).with_columns(
@@ -80,25 +84,27 @@ def test_explicit_avpc_statements_promote_main_label(paths, include_adjacent):
     avpc = pl.read_parquet(paths["avpc"]).filter(pl.col("DFCI_MRN") != 12)
     avpc.write_parquet(paths["avpc"])
 
-    merged, _ = ps.build(paths, include_avpc_adjacent=include_adjacent)
+    merged, _ = ps.build(paths)
     by = {r["DFCI_MRN"]: r for r in merged.iter_rows(named=True)}
-    assert by[4]["primary_label"] == by[12]["primary_label"] == "avpc"
-    assert [by[m]["primary_label"] for m in [1, 2, 8]] == ["nepc_t1", "nepc_t2", "nepc_t3"]
-    # Keep the original input flags as provenance; only primary_label is broadened.
+    assert by[4][label_column] == by[12][label_column] == "avpc"
+    assert [by[m][label_column] for m in [1, 2, 8]] == ["nepc_t1", "nepc_t2", "nepc_t3"]
+    # Keep the original input flags as provenance; both primary labels include statements.
     assert by[4]["is_avpc"] is False and by[4]["avpc_adj_a4_statement_met"] is True
 
 
-@pytest.mark.parametrize("include_adjacent", [False, True])
-def test_null_explicit_avpc_statement_is_not_positive(paths, include_adjacent):
+@pytest.mark.parametrize("label_column,include_adjacent", [
+    ("primary_label", False), ("primary_label_with_avpc_adjacent", True),
+])
+def test_null_explicit_avpc_statement_is_not_positive(paths, label_column, include_adjacent):
     adjacent = pl.read_parquet(paths["avpc_adjacent"]).with_columns(
         pl.lit(None, dtype=pl.Boolean).alias("avpc_adj_a4_statement_met")
     )
     adjacent.write_parquet(paths["avpc_adjacent"])
-    merged, _ = ps.build(paths, include_avpc_adjacent=include_adjacent)
+    merged, _ = ps.build(paths)
     by = {r["DFCI_MRN"]: r for r in merged.iter_rows(named=True)}
-    assert by[3]["primary_label"] == "avpc"
-    assert by[4]["primary_label"] == ("avpc_adjacent" if include_adjacent else "prad")
-    assert by[7]["primary_label"] == "prad"
+    assert by[3][label_column] == "avpc"
+    assert by[4][label_column] == ("avpc_adjacent" if include_adjacent else "prad")
+    assert by[7][label_column] == "prad"
 
 
 def test_stale_label_versions_raise(tmp_path, paths):

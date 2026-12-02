@@ -787,13 +787,15 @@
 <tr>
 <th>Column</th><th>NEPC entry condition</th><th>Remaining precedence</th></tr></thead><tbody>
 <tr>
-<td><code>primary_label</code></td><td>Highest <code>nepc_tier</code> among t1, t2, and t3</td><td><code>nepc_t1 → nepc_t2 → nepc_t3 → avpc → prad</code>; optionally insert <code>avpc_adjacent</code> after AVPC, before PRAD.</td></tr>
+<td><code>primary_label</code></td><td>Highest <code>nepc_tier</code> among t1, t2, and t3</td><td><code>nepc_t1 → nepc_t2 → nepc_t3 → avpc → prad</code>.</td></tr>
+<tr>
+<td><code>primary_label_with_avpc_adjacent</code></td><td>Same NEPC tiers</td><td><code>nepc_t1 → nepc_t2 → nepc_t3 → avpc → avpc_adjacent → prad</code>; always written alongside the main label.</td></tr>
 <tr>
 <td><code>small_cell_discordant</code></td><td>Strict/adjacent AVPC C1 is positive but broad NEPC is not positive</td><td>Manual-review flag; does not change the primary label.</td></tr>
 </tbody></table>
 </div>
 <div class="callout" style="margin-top:1rem">
-<strong>Fallback and optional AVPC-adjacent.</strong> Set <code>INCLUDE_AVPC_ADJACENT = True</code> in the notebook to include adjacent in primary-label precedence; it defaults to false. Source adjacent flags are retained either way. A positive <code>avpc_adj_a4_statement_met</code> (validated explicit AVPC statement) assigns the main <code>avpc</code> primary label even with adjacent disabled. This compilation step reuses existing labels without LLM calls; the source <code>is_avpc</code> flag is preserved. Tier t4, unclassified, and missing NEPC tiers fall through to AVPC / optional adjacent / PRAD. Null inputs fall through to the next positive label, with <code>prad</code> as the default. This residual label is distinct from pathology-confirmed <code>nepc_t4</code>.</div>
+<strong>Both primary labels are always written.</strong> No AVPC-adjacent opt-in is needed: <code>primary_label_with_avpc_adjacent</code> inserts adjacent after AVPC and before PRAD. A positive <code>is_avpc</code> or <code>avpc_adj_a4_statement_met</code> assigns <code>avpc</code> in both columns, below NEPC t1-t3. Compilation reuses existing labels without LLM calls and preserves source flags. Tier t4, unclassified, and missing NEPC tiers fall through. Null inputs fall through to the next positive label, defaulting to <code>prad</code>; this residual label is distinct from pathology-confirmed <code>nepc_t4</code>.</div>
 <p style="margin-top:1rem">The required tables are full-joined on <code>DFCI_MRN</code>; optional ARLPC is left-joined as annotation only. Duplicate MRNs, unexpected column collisions, and stale/missing label metadata raise. The merged sidecar records each input path, SHA-256, and label metadata. Gleason and <code>met_dx_labels</code> are not inputs to this merge.</p>
 </div>
 <div class="subsection">

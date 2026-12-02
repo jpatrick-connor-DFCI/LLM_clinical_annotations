@@ -240,18 +240,19 @@ metadata records `adjacent_criteria_version` alongside the strict versions.
 
 `notebooks/prostate_subtype/primary_subtype.ipynb` merges the full NEPC, AVPC, and AVPC-adjacent
 label tables into `primary_subtype_labels.parquet`. It makes no LLM calls; the
-logic is in `tasks/primary_subtype.py`. It adds one `primary_label`, in precedence
-order `nepc_t1` > `nepc_t2` > `nepc_t3` > `avpc` > `prad`, using the highest
-pathology tier in `nepc_tier`. Set `INCLUDE_AVPC_ADJACENT = True` in the notebook
-(or `include_avpc_adjacent=True` in `build`) to insert `avpc_adjacent` after
-`avpc`, before `prad`; the option defaults to false. Source adjacent flags are
-retained either way. A positive `avpc_adj_a4_statement_met` (validated explicit
-AVPC statement) also assigns `primary_label = avpc`, even with adjacent disabled.
-Rerun the primary subtype notebook to apply this using existing labels; no new
-LLM calls are needed. The source `is_avpc` flag retains its original criteria-based
-meaning. Tier `t4`, unclassified, and missing NEPC tiers fall
-through to AVPC / optional adjacent / PRAD. Null inputs fall through to the
-next positive label, with `prad` as the default. `small_cell_discordant` flags
+logic is in `tasks/primary_subtype.py`. It always writes two primary labels:
+
+- `primary_label`: `nepc_t1` > `nepc_t2` > `nepc_t3` > `avpc` > `prad`.
+- `primary_label_with_avpc_adjacent`: the same order, with `avpc_adjacent`
+  after `avpc` and before `prad`.
+
+Both use the highest tier in `nepc_tier`. A positive `is_avpc` or
+`avpc_adj_a4_statement_met` (validated explicit AVPC statement) assigns `avpc`
+in both columns, below NEPC t1-t3. No adjacent opt-in is needed. Rerun the
+primary subtype notebook with existing labels; no new LLM calls are needed.
+Source flags retain their original meanings. Tier `t4`, unclassified, and
+missing NEPC tiers fall through; null inputs fall through to the next positive
+label, with `prad` as the default. `small_cell_discordant` flags
 patients whose AVPC C1 small-cell finding NEPC did not label, for manual
 review. Stale input labels (gate or criteria versions older than the code)
 raise; re-run that pipeline with `--rebuild-labels-only`. A

@@ -209,7 +209,8 @@ review cannot establish a reference negative; unsupported flags remain null.
 `has_stated_nepc_dx` still accepts clinical assertions. Neither is the
 definitive group. `primary_label` uses `nepc_tier` for
 `nepc_t1` / `nepc_t2` / `nepc_t3`, followed by AVPC and PRAD; AVPC-adjacent
-is optionally inserted between AVPC and PRAD.
+is included between AVPC and PRAD in the always-written
+`primary_label_with_avpc_adjacent` column.
 
 Evidence v3 adds adenocarcinoma/histology triggers; prompt v4 adds
 `prostate_adenocarcinoma` and requests pathology context. Migration requires
@@ -457,19 +458,20 @@ the task's runner with `--provider PROVIDER`. `disease_course.ipynb` additionall
 builders (`RUN_BUILDERS`). The exception is
 `primary_subtype.ipynb`, which makes no LLM calls. Its logic lives in
 `tasks/primary_subtype.py`. It full-joins `nepc_labels`, `avpc_labels` and
-`avpc_adjacent_labels` and adds two columns:
+`avpc_adjacent_labels` and adds three columns:
 
 - `primary_label` (`nepc_t1` > `nepc_t2` > `nepc_t3` > `avpc` > `prad`),
-  keyed on `nepc_tier`. `include_avpc_adjacent=True` inserts `avpc_adjacent`
-  after AVPC, before PRAD; the default is false. Main AVPC includes a positive
-  `is_avpc` or `avpc_adj_a4_statement_met` (validated explicit statement),
-  independently of the adjacent option. Source flags are retained unchanged.
-  This is a compilation-only change using existing labels, with no LLM calls.
+  keyed on `nepc_tier`. Main AVPC includes a positive `is_avpc` or
+  `avpc_adj_a4_statement_met` (validated explicit statement).
+- `primary_label_with_avpc_adjacent`: the same precedence with `avpc_adjacent`
+  inserted after AVPC, before PRAD. Both labels are always written; no opt-in.
+  Source flags are retained unchanged. This compilation uses existing labels,
+  with no LLM calls.
 - `small_cell_discordant`, which flags AVPC/adjacent C1 small-cell findings
   that NEPC did not label `nepc`. It is diagnostic only.
 
-Tier `t4`, unclassified, and missing tiers use the AVPC / optional adjacent /
-PRAD fallback. Null inputs fall through to the next positive label, defaulting
+Tier `t4`, unclassified, and missing tiers use the AVPC / PRAD fallback,
+including adjacent in the second label. Null inputs fall through to the next positive label, defaulting
 to `prad`. Each input's `labels.meta` must match the current gate/criteria/review-policy
 versions, otherwise it raises with a `--rebuild-labels-only` hint.
 `primary_subtype_labels.meta.parquet` records each input's path, sha256 and

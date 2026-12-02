@@ -170,9 +170,8 @@ def test_end_to_end_labels_grounding_and_gate(collected, monkeypatch):
     assert set(nepc["evidence_types"]) == {"nepc_diagnosis", "positive_ne_ihc"}
     # The IHC shares a note with the small-cell diagnosis, so it is absorbed.
     assert (nepc["nepc_t1"], nepc["nepc_t2"], nepc["nepc_t3"]) == (True, False, False)
-    # The established clinician small-cell diagnosis now sets the earlier t1 onset.
-    assert nepc["nepc_tier"] == "t1" and nepc["nepc_tier_date"] == "2020-01-01"
-    assert nepc["nepc_tier_date_precision"] == "year"
+    # The earlier bare clinician assessment is broad evidence, not a pathology summary.
+    assert nepc["nepc_tier"] == "t1" and nepc["nepc_tier_date"] == "2021-04-02"
 
     negated = by_mrn[202]
     assert negated["nepc_status"] == "non_nepc"

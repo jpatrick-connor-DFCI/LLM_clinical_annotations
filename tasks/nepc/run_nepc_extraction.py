@@ -20,11 +20,7 @@ Four pathology-based groups (tasks/nepc/tiers.py) are added alongside:
 or dedifferentiated carcinoma with NE features), `nepc_t3` (adenocarcinoma with
 NE differentiation), and `nepc_t4` (documented conventional adenocarcinoma with
 complete review and no gated NE evidence). Cohort membership supplies clinical
-eligibility. Pathology reports and explicit clinician pathology summaries count;
-established clinician small-cell/definitive NE carcinoma diagnoses also set t1.
-Small-cell cancer and poorly differentiated NE carcinoma are t1 wording variants.
-Explicit NE transformation of prostate cancer sets t1; explicit NE differentiation
-of prostate cancer sets t3, including established clinician diagnoses.
+eligibility. Pathology reports and explicit clinician pathology summaries count.
 `nepc_tier` selects t1 > t2 > t3 > t4; insufficient evidence is unclassified,
 not a reference negative. Legacy broad `nepc_status` is not definitive NEPC.
 

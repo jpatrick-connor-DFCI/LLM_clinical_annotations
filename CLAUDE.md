@@ -461,7 +461,10 @@ builders (`RUN_BUILDERS`). The exception is
 
 - `primary_label` (`nepc_t1` > `nepc_t2` > `nepc_t3` > `avpc` > `prad`),
   keyed on `nepc_tier`. `include_avpc_adjacent=True` inserts `avpc_adjacent`
-  after AVPC, before PRAD; the default is false. Source flags are retained.
+  after AVPC, before PRAD; the default is false. Main AVPC includes a positive
+  `is_avpc` or `avpc_adj_a4_statement_met` (validated explicit statement),
+  independently of the adjacent option. Source flags are retained unchanged.
+  This is a compilation-only change using existing labels, with no LLM calls.
 - `small_cell_discordant`, which flags AVPC/adjacent C1 small-cell findings
   that NEPC did not label `nepc`. It is diagnostic only.
 

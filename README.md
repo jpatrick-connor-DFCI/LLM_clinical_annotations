@@ -245,7 +245,11 @@ order `nepc_t1` > `nepc_t2` > `nepc_t3` > `avpc` > `prad`, using the highest
 pathology tier in `nepc_tier`. Set `INCLUDE_AVPC_ADJACENT = True` in the notebook
 (or `include_avpc_adjacent=True` in `build`) to insert `avpc_adjacent` after
 `avpc`, before `prad`; the option defaults to false. Source adjacent flags are
-retained either way. Tier `t4`, unclassified, and missing NEPC tiers fall
+retained either way. A positive `avpc_adj_a4_statement_met` (validated explicit
+AVPC statement) also assigns `primary_label = avpc`, even with adjacent disabled.
+Rerun the primary subtype notebook to apply this using existing labels; no new
+LLM calls are needed. The source `is_avpc` flag retains its original criteria-based
+meaning. Tier `t4`, unclassified, and missing NEPC tiers fall
 through to AVPC / optional adjacent / PRAD. Null inputs fall through to the
 next positive label, with `prad` as the default. `small_cell_discordant` flags
 patients whose AVPC C1 small-cell finding NEPC did not label, for manual

@@ -222,7 +222,10 @@ def test_established_ne_carcinoma_variants_are_t1(quote, note_type):
     assert label["nepc_t1_date"] == row["event_date"]
     # The compiled primary label must outrank a concurrent AVPC assignment.
     from tasks.primary_subtype import primary_label_expr
-    compiled = pl.DataFrame([label]).with_columns(pl.lit(True).alias("is_avpc"))
+    compiled = pl.DataFrame([label]).with_columns(
+        pl.lit(True).alias("is_avpc"),
+        pl.lit(False).alias("avpc_adj_a4_statement_met"),
+    )
     assert compiled.select(primary_label_expr()).item() == "nepc_t1"
 
 
@@ -262,7 +265,10 @@ def test_reported_ne_phrases_set_tiers_and_outrank_avpc(kind, quote, tier, note_
     assert label[f"nepc_{tier}_quote"] == quote
     assert label[f"nepc_{tier}_date"] == row["event_date"]
     from tasks.primary_subtype import primary_label_expr
-    compiled = pl.DataFrame([label]).with_columns(pl.lit(True).alias("is_avpc"))
+    compiled = pl.DataFrame([label]).with_columns(
+        pl.lit(True).alias("is_avpc"),
+        pl.lit(False).alias("avpc_adj_a4_statement_met"),
+    )
     assert compiled.select(primary_label_expr()).item() == f"nepc_{tier}"
 
 

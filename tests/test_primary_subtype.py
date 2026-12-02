@@ -39,7 +39,8 @@ def paths(tmp_path):
              "c1_met": c1, "c1_quote": "small cell carcinoma" if c1 else None}
             for m, (_, _, a, c1, _, _) in PATIENTS.items()]
     adjacent = [{"DFCI_MRN": m, "avpc_adj_review_status": "ok", "is_avpc_adjacent": j,
-                 "avpc_adj_c1_met": c1, "avpc_adj_c1_quote": None}
+                 "avpc_adj_c1_met": c1, "avpc_adj_c1_quote": None,
+                 "avpc_adj_a4_statement_met": False}
                 for m, (*_, j, c1) in PATIENTS.items()]
     arlpc = [{"DFCI_MRN": 1, "arlpc_strict": True}, {"DFCI_MRN": 99, "arlpc_strict": False}]
     return {"nepc": _write(tmp_path, "nepc", nepc),
@@ -66,6 +67,38 @@ def test_labels_and_discordance(paths, include_adjacent):
     assert 99 not in by and by[1]["arlpc_strict"] is True and by[2]["arlpc_strict"] is None
     assert set(inputs) == {"nepc", "avpc", "avpc_adjacent", "arlpc"}
     assert {"nepc_review_status", "avpc_review_status", "nepc_gate_rejections"} <= set(merged.columns)
+
+
+@pytest.mark.parametrize("include_adjacent", [False, True])
+def test_explicit_avpc_statements_promote_main_label(paths, include_adjacent):
+    # Include positive statements with negative, null, and missing main AVPC inputs.
+    statements = [1, 2, 4, 8, 12]
+    adjacent = pl.read_parquet(paths["avpc_adjacent"]).with_columns(
+        pl.col("DFCI_MRN").is_in(statements).alias("avpc_adj_a4_statement_met")
+    )
+    adjacent.write_parquet(paths["avpc_adjacent"])
+    avpc = pl.read_parquet(paths["avpc"]).filter(pl.col("DFCI_MRN") != 12)
+    avpc.write_parquet(paths["avpc"])
+
+    merged, _ = ps.build(paths, include_avpc_adjacent=include_adjacent)
+    by = {r["DFCI_MRN"]: r for r in merged.iter_rows(named=True)}
+    assert by[4]["primary_label"] == by[12]["primary_label"] == "avpc"
+    assert [by[m]["primary_label"] for m in [1, 2, 8]] == ["nepc_t1", "nepc_t2", "nepc_t3"]
+    # Keep the original input flags as provenance; only primary_label is broadened.
+    assert by[4]["is_avpc"] is False and by[4]["avpc_adj_a4_statement_met"] is True
+
+
+@pytest.mark.parametrize("include_adjacent", [False, True])
+def test_null_explicit_avpc_statement_is_not_positive(paths, include_adjacent):
+    adjacent = pl.read_parquet(paths["avpc_adjacent"]).with_columns(
+        pl.lit(None, dtype=pl.Boolean).alias("avpc_adj_a4_statement_met")
+    )
+    adjacent.write_parquet(paths["avpc_adjacent"])
+    merged, _ = ps.build(paths, include_avpc_adjacent=include_adjacent)
+    by = {r["DFCI_MRN"]: r for r in merged.iter_rows(named=True)}
+    assert by[3]["primary_label"] == "avpc"
+    assert by[4]["primary_label"] == ("avpc_adjacent" if include_adjacent else "prad")
+    assert by[7]["primary_label"] == "prad"
 
 
 def test_stale_label_versions_raise(tmp_path, paths):

@@ -7,6 +7,8 @@ only), and adds:
   - `primary_label`: nepc_t1 > nepc_t2 > nepc_t3 > avpc > prad.
     `include_avpc_adjacent=True` inserts avpc_adjacent after avpc.
     NEPC uses `nepc_tier`, which already selects the highest pathology tier.
+    AVPC includes a positive `is_avpc` or the adjacent pipeline's validated
+    explicit statement (`avpc_adj_a4_statement_met`), regardless of the option.
   - `small_cell_discordant`: AVPC C1 (or adjacent C1) says small-cell
     histology but the NEPC pipeline did not label the patient nepc. The two
     pipelines read different trigger notes with different prompts, so this
@@ -35,8 +37,8 @@ from tasks.avpc_adjacent import run_avpc_adjacent_extraction as adjacent_runner
 from tasks.nepc import run_nepc_extraction as nepc_runner
 from tasks.trial_guard import TRIAL_GUARD_VERSION
 
-# v4: one tier-based primary label, with optional AVPC-adjacent precedence.
-PRIMARY_SUBTYPE_VERSION = "primary-subtype-v4"
+# v5: validated explicit AVPC statements count as main AVPC during compilation.
+PRIMARY_SUBTYPE_VERSION = "primary-subtype-v5"
 
 # Columns both NEPC and AVPC write; prefixed so the join keeps both.
 SHARED_COLUMNS = ("review_status", "gate_rejections")
@@ -98,7 +100,8 @@ def primary_label_expr(include_avpc_adjacent=False):
     cascade = (
         pl.when(pl.col("nepc_tier").is_in(["t1", "t2", "t3"]))
         .then(pl.concat_str([pl.lit("nepc_"), pl.col("nepc_tier")]))
-        .when(pl.col("is_avpc")).then(pl.lit("avpc"))
+        .when(pl.col("is_avpc") | pl.col("avpc_adj_a4_statement_met"))
+        .then(pl.lit("avpc"))
     )
     if include_avpc_adjacent:
         cascade = cascade.when(pl.col("is_avpc_adjacent")).then(pl.lit("avpc_adjacent"))

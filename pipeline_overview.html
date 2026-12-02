@@ -793,7 +793,7 @@
 </tbody></table>
 </div>
 <div class="callout" style="margin-top:1rem">
-<strong>Fallback and optional AVPC-adjacent.</strong> Set <code>INCLUDE_AVPC_ADJACENT = True</code> in the notebook to include adjacent in primary-label precedence; it defaults to false. Source adjacent flags are retained either way. Tier t4, unclassified, and missing NEPC tiers fall through to AVPC / optional adjacent / PRAD. Null inputs fall through to the next positive label, with <code>prad</code> as the default. This residual label is distinct from pathology-confirmed <code>nepc_t4</code>.</div>
+<strong>Fallback and optional AVPC-adjacent.</strong> Set <code>INCLUDE_AVPC_ADJACENT = True</code> in the notebook to include adjacent in primary-label precedence; it defaults to false. Source adjacent flags are retained either way. A positive <code>avpc_adj_a4_statement_met</code> (validated explicit AVPC statement) assigns the main <code>avpc</code> primary label even with adjacent disabled. This compilation step reuses existing labels without LLM calls; the source <code>is_avpc</code> flag is preserved. Tier t4, unclassified, and missing NEPC tiers fall through to AVPC / optional adjacent / PRAD. Null inputs fall through to the next positive label, with <code>prad</code> as the default. This residual label is distinct from pathology-confirmed <code>nepc_t4</code>.</div>
 <p style="margin-top:1rem">The required tables are full-joined on <code>DFCI_MRN</code>; optional ARLPC is left-joined as annotation only. Duplicate MRNs, unexpected column collisions, and stale/missing label metadata raise. The merged sidecar records each input path, SHA-256, and label metadata. Gleason and <code>met_dx_labels</code> are not inputs to this merge.</p>
 </div>
 <div class="subsection">

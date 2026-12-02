@@ -12,7 +12,7 @@ fingerprint hashes it and the prompt text, so a changed prompt forces
 
 from tasks.note_extraction import PROMPT_QUOTE_MAX_CHARS
 
-NEPC_PROMPT_VERSION = "nepc-note-v4"
+NEPC_PROMPT_VERSION = "nepc-note-v5"
 
 EVIDENCE_TYPES = (
     "nepc_diagnosis",
@@ -95,12 +95,15 @@ prostate", "s/p carboplatin/etoposide for NEPC") qualifies as broad evidence; ma
 diagnosis was made at an outside institution and appears only in clinic notes.
 For pathology results summarized in clinician notes, include the words linking
 the finding to pathology in EACH quote (e.g. "Liver biopsy showed small cell
-carcinoma of prostatic origin"). A bare assessment or problem-list diagnosis
-is retained as broad NE evidence but cannot establish a pathology-based group.
+carcinoma of prostatic origin"). An established small-cell cancer or definitive
+NE carcinoma diagnosis in a clinician assessment can establish group 1 without
+an explicit pathology citation. Generic NEPC assertions, NE features, and IHC
+alone do not establish group 1. Groups 2-4 still require pathology support.
 
 ## FOUR PATHOLOGY-BASED GROUPS (CONTEXT FOR EXTRACTION)
-1. Definitive NEPC: pathology diagnoses small-cell carcinoma, large-cell NE
-   carcinoma, or high-grade NE carcinoma of prostatic origin. Mixed tumors
+1. Definitive NEPC: established small-cell carcinoma/cancer, large-cell NE
+   carcinoma, high-grade NE carcinoma, or poorly differentiated NE carcinoma
+   of prostatic origin, in pathology or an established clinician diagnosis. Mixed tumors
    with a confirmed NE CARCINOMA component belong here. Positive IHC alone,
    NE features alone, and lineage plasticity without a carcinoma diagnosis do
    not establish definitive NEPC.

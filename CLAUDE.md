@@ -179,7 +179,8 @@ that omitted that context; NEPC also fixes marker spellings and late addenda.
 
 **NEPC pathology groups.** `tasks/nepc/tiers.py` derives four groups:
 
-- **t1:** definitive small-cell, large-cell NE or high-grade NE carcinoma,
+- **t1:** definitive small-cell carcinoma/cancer, large-cell NE, high-grade NE,
+  or poorly differentiated NE carcinoma,
   including mixed tumors with a confirmed NE carcinoma component. IHC alone
   and transformation without a definitive carcinoma target do not qualify.
 - **t2:** explicitly poorly differentiated/dedifferentiated carcinoma plus NE
@@ -190,8 +191,10 @@ that omitted that context; NEPC also fixes marker spellings and late addenda.
   evidence in the patient's extracted history. Cohort membership supplies
   clinical eligibility. Clinical aggressiveness alone does not exclude t4.
 
-Pathology reports and explicit pathology summaries in clinician notes count;
-bare assessments and IHC without histology do not establish a group. Pairing
+Pathology reports and explicit pathology summaries in clinician notes count.
+Established clinician small-cell cancer or definitive NE carcinoma diagnoses
+also set t1 without a pathology citation. Groups 2-4 still require pathology
+support; generic NEPC assertions and IHC alone do not set t1. Pairing
 is within one note, rejects explicitly different specimen sites, and uses
 `onset.both_hold` for dates. `nepc_t*_supporting_quotes` retains both source
 passages for a combined finding. `nepc_tier` selects t1 > t2 > t3 > t4;
@@ -200,7 +203,7 @@ review cannot establish a reference negative; unsupported flags remain null.
 
 `nepc_status` retains its legacy broad NE-evidence meaning and
 `has_stated_nepc_dx` still accepts clinical assertions. Neither is the
-pathology-defined definitive group. `primary_label` uses `nepc_tier` for
+definitive group. `primary_label` uses `nepc_tier` for
 `nepc_t1` / `nepc_t2` / `nepc_t3`, followed by AVPC and PRAD; AVPC-adjacent
 is optionally inserted between AVPC and PRAD.
 

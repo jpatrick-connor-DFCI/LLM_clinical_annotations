@@ -194,14 +194,51 @@ def test_mixed_type_requires_asserted_adenocarcinoma(quote):
     ("Liver biopsy showed small cell carcinoma of prostatic origin", "t1"),
     ("Pathology: high-grade neuroendocrine carcinoma of prostatic origin", "t1"),
     ("Biopsy-proven small cell carcinoma of the prostate", "t1"),
-    ("Assessment: small cell carcinoma of the prostate", "unclassified"),
+    ("Assessment: small cell carcinoma of the prostate", "t1"),
     ("Small cell carcinoma of the prostate; biopsy pending", "unclassified"),
     ("Lineage plasticity to a neuroendocrine phenotype", "unclassified"),
 ])
-def test_clinician_requires_explicit_pathology_summary(quote, expected):
+def test_clinician_established_t1_does_not_require_pathology_summary(quote, expected):
     kind = "histologic_transformation" if "plasticity" in quote else "nepc_diagnosis"
     row = {**_row((kind, quote)), "note_type": "Clinician"}
     assert _labels([row], {1: "ok"})[1]["nepc_tier"] == expected
+
+
+@pytest.mark.parametrize("quote", [
+    "Assessment: small cell carcinoma of the prostate",
+    "Small cell cancer of the prostate",
+    "Poorly differentiated neuroendocrine carcinoma of prostatic origin",
+    "Small cell prostate cancer",
+])
+@pytest.mark.parametrize("note_type", ["Clinician", "Pathology"])
+def test_established_ne_carcinoma_variants_are_t1(quote, note_type):
+    row = {**_row(("nepc_diagnosis", quote)), "note_type": note_type}
+    label = _labels([row], {1: "ok"})[1]
+    assert label["nepc_status"] == "nepc"
+    assert label["nepc_tier"] == "t1"
+    assert label["nepc_t1"] is True
+    assert label["nepc_t2"] is False
+    assert label["nepc_t1_quote"] == quote
+    assert label["nepc_t1_date"] == row["event_date"]
+    # The compiled primary label must outrank a concurrent AVPC assignment.
+    from tasks.primary_subtype import primary_label_expr
+    compiled = pl.DataFrame([label]).with_columns(pl.lit(True).alias("is_avpc"))
+    assert compiled.select(primary_label_expr()).item() == "nepc_t1"
+
+
+@pytest.mark.parametrize("quote", [
+    "Possible small cell cancer of the prostate",
+    "No small cell cancer of the prostate",
+    "Small cell cancer of lung origin",
+    "Possible poorly differentiated neuroendocrine carcinoma of prostatic origin",
+    "No poorly differentiated neuroendocrine carcinoma of prostatic origin",
+    "Poorly differentiated neuroendocrine carcinoma of lung origin",
+])
+def test_expanded_t1_wording_still_requires_asserted_prostate_diagnosis(quote):
+    row = {**_row(("nepc_diagnosis", quote)), "note_type": "Clinician"}
+    label = _labels([row], {1: "ok"})[1]
+    assert label["nepc_t1"] is False
+    assert label["nepc_tier"] == "unclassified"
 
 
 @pytest.mark.parametrize("diagnosis,tier", [(PD, "t2"), (ADENO, "t3")])

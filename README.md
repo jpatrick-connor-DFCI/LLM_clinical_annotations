@@ -150,14 +150,16 @@ with an earliest date, precision, evidence type, quote and supporting quotes:
 
 | Column | Group |
 | --- | --- |
-| `nepc_t1` | Definitive NEPC: small-cell, large-cell NE, or high-grade NE carcinoma of prostatic origin, including mixed tumors with a confirmed NE carcinoma component. IHC alone does not qualify. |
+| `nepc_t1` | Definitive NEPC: small-cell carcinoma/cancer, large-cell NE, high-grade NE, or poorly differentiated NE carcinoma of prostatic origin, including mixed tumors with a confirmed NE carcinoma component. IHC alone does not qualify. |
 | `nepc_t2` | Intermediate/indeterminate: explicitly poorly differentiated or dedifferentiated carcinoma with NE features or positive NE tissue markers, without a definitive NE carcinoma diagnosis. Gleason grade alone does not qualify. |
 | `nepc_t3` | Explicit prostate adenocarcinoma with focal/diffuse NE features or positive NE tissue markers. Gleason 4+5=9 adenocarcinoma with focal weak synaptophysin staining belongs here. |
 | `nepc_t4` | Conventional prostate adenocarcinoma: documented histology, completed review, and no gated NE evidence anywhere in the patient's extracted history. Existing cohort membership supplies clinical eligibility. Clinical aggressiveness alone does not exclude this reference group. |
 
 Pathology reports and clinician notes explicitly summarizing a pathology result
-qualify. Bare clinical assessments, generic NE features without established
-histology, and isolated IHC remain broad evidence but cannot establish a group.
+qualify. Established clinician small-cell cancer or definitive NE carcinoma
+diagnoses also qualify for t1 without an explicit pathology citation. Generic
+NEPC assertions, NE features without established histology, and isolated IHC
+remain broad evidence. Groups 2-4 still require pathology support.
 Adenocarcinoma and PD diagnoses can pair with NE evidence in the same note;
 explicitly different specimens or non-overlapping biopsy dates do not pair,
 and onset is when both components hold. Combined findings retain their source passages separately in
@@ -173,7 +175,12 @@ group during incomplete review.
 The legacy `nepc_status` remains a **broad NE-evidence label**, including IHC;
 `has_stated_nepc_dx` still includes clinical assertions. Use `nepc_t1` for
 **definitive NEPC** and `nepc_t4` for reference negatives. The existing primary
-subtype notebook still uses the broad `nepc_status` for its NEPC precedence.
+subtype notebook uses tiers t1/t2/t3 for its NEPC precedence.
+
+Tier v4 accepts the expanded t1 wording and established clinician diagnoses.
+Rebuild existing NEPC labels with `--rebuild-labels-only`, then rerun the primary
+subtype notebook; stored findings are reused without LLM calls. Prompt v5
+aligns future extraction instructions with these tier rules.
 
 The collector now includes adenocarcinoma and prostate-histology triggers to
 retrieve conventional reports without NE terms. Migrating to evidence v3 and

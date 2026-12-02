@@ -747,16 +747,16 @@
 <tr>
 <th>Flag</th><th>Definition</th><th>Interpretation</th></tr></thead><tbody>
 <tr>
-<td><code>nepc_t1</code></td><td>Definitive small-cell carcinoma/cancer, large-cell NE, high-grade NE, or poorly differentiated NE carcinoma of prostatic origin; includes mixed tumors with a confirmed NE carcinoma component.</td><td>Positive IHC alone is insufficient.</td></tr>
+<td><code>nepc_t1</code></td><td>Definitive small-cell carcinoma/cancer, large-cell NE, high-grade NE, or poorly differentiated NE carcinoma of prostatic origin; includes mixed tumors with a confirmed NE carcinoma component and explicit NE transformation of prostate cancer.</td><td>Positive IHC alone is insufficient.</td></tr>
 <tr>
 <td><code>nepc_t2</code></td><td>Explicitly poorly differentiated or dedifferentiated carcinoma with NE features or positive NE tissue markers, without a definitive NE carcinoma diagnosis.</td><td>Intermediate/indeterminate; Gleason grade alone does not qualify.</td></tr>
 <tr>
-<td><code>nepc_t3</code></td><td>Explicit prostate adenocarcinoma with focal/diffuse NE features or positive NE tissue markers.</td><td>Gleason 4+5=9 with focal weak synaptophysin staining belongs here.</td></tr>
+<td><code>nepc_t3</code></td><td>Explicit prostate adenocarcinoma with focal/diffuse NE features or positive NE tissue markers, or an established clinician diagnosis of NE differentiated prostate cancer.</td><td>Gleason 4+5=9 with focal weak synaptophysin staining belongs here.</td></tr>
 <tr>
 <td><code>nepc_t4</code></td><td>Documented prostate adenocarcinoma, completed review, and no gated NE evidence in the extracted history.</td><td>Reference negative; cohort membership supplies clinical eligibility. Missing histology is not t4.</td></tr>
 </tbody></table>
 </div>
-<p style="margin-top:1rem">Pathology reports and explicit clinician summaries of pathology qualify. Established clinician small-cell cancer or definitive NE carcinoma diagnoses also set t1 without a pathology citation; groups 2-4 still require pathology support. <code>nepc_tier</code> selects t1 &gt; t2 &gt; t3 &gt; t4; t1/t2/t3 flags can reflect different historical events. Each group carries onset, precision, evidence type and quotes. The broad <code>nepc_status</code> includes NE evidence that does not establish a pathology group; reviewed patients with insufficient histology remain <code>unclassified</code>.</p>
+<p style="margin-top:1rem">Pathology reports and explicit clinician summaries of pathology qualify. Established clinician small-cell cancer or definitive NE carcinoma diagnoses also set t1 without a pathology citation. Explicit NE transformation of prostate cancer sets t1; explicit NE differentiated prostate cancer sets t3, including clinician diagnoses. Other group assignments still require pathology support. <code>nepc_tier</code> selects t1 &gt; t2 &gt; t3 &gt; t4; t1/t2/t3 flags can reflect different historical events. Each group carries onset, precision, evidence type and quotes. The broad <code>nepc_status</code> includes NE evidence that does not establish a pathology group; reviewed patients with insufficient histology remain <code>unclassified</code>.</p>
 </div>
 <div class="subsection">
 <div class="subsection-title">

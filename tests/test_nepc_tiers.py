@@ -241,6 +241,40 @@ def test_expanded_t1_wording_still_requires_asserted_prostate_diagnosis(quote):
     assert label["nepc_tier"] == "unclassified"
 
 
+REPORTED_NE_PHRASES = [
+    ("nepc_diagnosis", "small-cell prostate cancer, restaging scan", "t1"),
+    ("ne_differentiation", "neuroendocrine differentiated prostate cancer", "t3"),
+    ("histologic_transformation", "neuroendocrine transformation of his prosatte cancer", "t1"),
+    ("histologic_transformation", "neuroendocrine transformation of his prostate cancer", "t1"),
+    ("histologic_transformation", "prostate cancer with neuroendocrine transformation", "t1"),
+    ("ne_differentiation", "prostate cancer with neuroendocrine differentiation", "t3"),
+    ("ne_differentiation", "neuroendocrine differentiation of his prostate cancer", "t3"),
+]
+
+
+@pytest.mark.parametrize("kind,quote,tier", REPORTED_NE_PHRASES)
+@pytest.mark.parametrize("note_type", ["Clinician", "Pathology"])
+def test_reported_ne_phrases_set_tiers_and_outrank_avpc(kind, quote, tier, note_type):
+    row = {**_row((kind, quote)), "note_type": note_type}
+    label = _labels([row], {1: "ok"})[1]
+    assert label["nepc_status"] == "nepc"
+    assert label["nepc_tier"] == tier
+    assert label[f"nepc_{tier}_quote"] == quote
+    assert label[f"nepc_{tier}_date"] == row["event_date"]
+    from tasks.primary_subtype import primary_label_expr
+    compiled = pl.DataFrame([label]).with_columns(pl.lit(True).alias("is_avpc"))
+    assert compiled.select(primary_label_expr()).item() == f"nepc_{tier}"
+
+
+@pytest.mark.parametrize("kind,quote,tier", REPORTED_NE_PHRASES)
+@pytest.mark.parametrize("prefix", ["No ", "Possible ", "Risk of "])
+def test_reported_ne_phrases_require_asserted_diagnosis(kind, quote, tier, prefix):
+    row = {**_row((kind, prefix + quote)), "note_type": "Clinician"}
+    label = _labels([row], {1: "ok"})[1]
+    assert label["nepc_tier"] == "unclassified"
+    assert label[f"nepc_{tier}"] is False
+
+
 @pytest.mark.parametrize("diagnosis,tier", [(PD, "t2"), (ADENO, "t3")])
 def test_different_biopsy_dates_do_not_pair(diagnosis, tier):
     rows = [_row(diagnosis, date="2018-01-01"), _row(IHC, date="2024-01-01")]
@@ -329,5 +363,5 @@ def test_ne_features_in_histology_support_preserve_broad_positive_status():
     assert label["nepc_t4"] is False
     row["note_type"] = "Clinician"
     label = _labels([row, _row(ADENO, note="path")], {1: "ok"})[1]
-    assert label["nepc_tier"] == "unclassified"
+    assert label["nepc_tier"] == "t3"
     assert label["nepc_t4"] is False

@@ -3,6 +3,8 @@
 Group 1 includes established small-cell cancer, poorly differentiated NE
 carcinoma, and mixed tumors with a confirmed NE carcinoma component.
 Established clinician diagnoses can set group 1 without a pathology citation.
+Explicit NE transformation of prostate cancer also sets group 1. Explicit NE
+differentiation of prostate cancer sets group 3, including clinician diagnoses.
 Group 2 requires explicit poor/dedifferentiation and
 NE features. Group 3 requires an explicit adenocarcinoma diagnosis and NE
 features or positive tissue markers; Gleason grade alone never sets group 2.
@@ -23,7 +25,7 @@ from tasks.nepc.ne_gate import (
 from tasks.ihc_polarity import flatten
 from tasks.onset import both_hold, date_interval
 
-TIER_VERSION = "nepc-tier-v4"
+TIER_VERSION = "nepc-tier-v5"
 TIERS = ("t1", "t2", "t3", "t4")
 
 PD_IHC_PAIR = "poorly_differentiated_carcinoma"
@@ -39,7 +41,22 @@ DEFINITIVE_NE = re.compile(
     re.IGNORECASE,
 )
 NE_CARCINOMA = re.compile(r"\bneuro[\s-]?endocrine\s+carcinoma\b", re.IGNORECASE)
-# Groups 2-4 still require a pathology source in the quote or note type.
+# Accept the observed typo for matching only; preserve the verbatim source quote.
+_PROSTATE_CANCER = r"(?:prostate|prostatic|prosatte)\s+(?:cancer|carcinoma|adenocarcinoma)\b"
+_NE = r"\bneuro[\s-]?endocrine"
+NE_TRANSFORMATION = re.compile(
+    _NE + r"\s+transformation\s+(?:of|in)\s+(?:(?:his|the)\s+)?" + _PROSTATE_CANCER
+    + r"|\b" + _PROSTATE_CANCER + r"\s+with\s+" + _NE + r"\s+transformation\b",
+    re.IGNORECASE,
+)
+NE_DIFFERENTIATION = re.compile(
+    _NE + r"[\s-]+(?:differentiated[\s-]+|differentiation\s+(?:of|in)\s+(?:(?:his|the)\s+)?)"
+    + _PROSTATE_CANCER
+    + r"|\b" + _PROSTATE_CANCER + r"\s+with\s+(?:(?:focal|diffuse)\s+)?"
+    + _NE + r"\s+differentiation\b",
+    re.IGNORECASE,
+)
+# Other tier assignments still require a pathology source in the quote or note type.
 PATHOLOGY_RESULT = re.compile(
     r"\b(?:biopsy|biopsies|pathology|histology|histopathology|resection|specimen|turp)\b"
     r"[^.;!?]{0,100}?\b(?:show(?:s|ed|ing)|reveal(?:s|ed)|confirm(?:s|ed)|"
@@ -82,22 +99,24 @@ def finding_tiers(row):
     clinical_diagnosis = (
         row.get("note_type") == "Clinician" and not PENDING_PATHOLOGY.search(text)
     )
-    if (pathology or clinical_diagnosis) and asserted(text, DEFINITIVE_NE):
+    if (pathology or clinical_diagnosis) and (
+        asserted(text, DEFINITIVE_NE) or asserted(text, NE_TRANSFORMATION)
+    ):
         return {"t1"}
+    clinical_differentiation = (pathology or clinical_diagnosis) and asserted(text, NE_DIFFERENTIATION)
     if not pathology:
-        return set()
+        return {"t3"} if clinical_differentiation else set()
     if (asserted(text, NE_CARCINOMA) and asserted(text, ADENO_TERM)
             and MIXED_CUE.search(text)):
         return {"t1"}
-    # A transformation/NEPC assertion without a definitive carcinoma target
-    # cannot establish group 1. It may still describe a group 2 or 3 phenotype.
+    # Other transformation/NEPC assertions may describe a group 2 or 3 phenotype.
     if kind in {"pd_carcinoma_ne_features", "ne_differentiation", IHC,
                 "histologic_transformation", ADENO, PD_IHC_PAIR}:
         if asserted(text, PD_CARCINOMA):
             return {"t2"}
         if asserted(text, ADENO_TERM):
             return {"t3"}
-    return set()
+    return {"t3"} if clinical_differentiation else set()
 
 
 def _compatible(left, right):

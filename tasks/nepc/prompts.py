@@ -12,7 +12,7 @@ fingerprint hashes it and the prompt text, so a changed prompt forces
 
 from tasks.note_extraction import PROMPT_QUOTE_MAX_CHARS
 
-NEPC_PROMPT_VERSION = "nepc-note-v5"
+NEPC_PROMPT_VERSION = "nepc-note-v6"
 
 EVIDENCE_TYPES = (
     "nepc_diagnosis",
@@ -49,7 +49,8 @@ on a prostate-derived specimen or in this patient's prostate-cancer history:
 - "histologic_transformation": a documented transformation of the patient's
   prostate adenocarcinoma to neuroendocrine or small-cell carcinoma
   ("treatment-emergent NEPC", "transdifferentiation", "lineage plasticity to
-  a neuroendocrine phenotype"), asserted as having occurred.
+  a neuroendocrine phenotype", "neuroendocrine transformation of his prostate
+  cancer"), asserted as having occurred.
 - "mixed_ne_carcinoma": a mixed tumor with BOTH an adenocarcinoma component
   and a small-cell or neuroendocrine CARCINOMA component ("mixed
   adenocarcinoma and small cell carcinoma", "adenocarcinoma with a small cell
@@ -73,7 +74,7 @@ on a prostate-derived specimen or in this patient's prostate-cancer history:
 - "ne_differentiation": neuroendocrine features or neuroendocrine
   differentiation of the prostate cancer, including focal or partial
   ("adenocarcinoma with neuroendocrine differentiation", "focal neuroendocrine
-  features").
+  features", "neuroendocrine differentiated prostate cancer").
 - "positive_ne_ihc": a POSITIVE neuroendocrine IHC result on a prostate-derived
   specimen or a metastasis of prostate cancer: synaptophysin, chromogranin,
   CD56, INSM1, or neuron-specific enolase (NSE) reported positive, reactive,
@@ -98,21 +99,28 @@ the finding to pathology in EACH quote (e.g. "Liver biopsy showed small cell
 carcinoma of prostatic origin"). An established small-cell cancer or definitive
 NE carcinoma diagnosis in a clinician assessment can establish group 1 without
 an explicit pathology citation. Generic NEPC assertions, NE features, and IHC
-alone do not establish group 1. Groups 2-4 still require pathology support.
+alone do not establish group 1. Explicit neuroendocrine transformation of the
+patient's prostate cancer establishes group 1. Explicit neuroendocrine
+differentiation of prostate cancer establishes group 3, including clinician
+diagnoses without an explicit pathology citation. Other group assignments
+still require pathology support.
 
 ## FOUR PATHOLOGY-BASED GROUPS (CONTEXT FOR EXTRACTION)
 1. Definitive NEPC: established small-cell carcinoma/cancer, large-cell NE
    carcinoma, high-grade NE carcinoma, or poorly differentiated NE carcinoma
    of prostatic origin, in pathology or an established clinician diagnosis. Mixed tumors
-   with a confirmed NE CARCINOMA component belong here. Positive IHC alone,
-   NE features alone, and lineage plasticity without a carcinoma diagnosis do
-   not establish definitive NEPC.
+   with a confirmed NE CARCINOMA component belong here. Explicit neuroendocrine
+   transformation of the patient's prostate cancer also belongs here. Positive
+   IHC alone, NE features alone, and generic lineage-plasticity statements do
+   not establish group 1.
 2. Intermediate/indeterminate: explicitly poorly differentiated or
    dedifferentiated carcinoma with NE features or positive NE tissue markers,
    without a definitive NE carcinoma diagnosis. Gleason grade alone is not
    sufficient to enter this group.
 3. Prostate adenocarcinoma with NE differentiation: an explicit adenocarcinoma
    diagnosis with focal or diffuse NE features or positive NE tissue markers.
+   An explicit clinician diagnosis of neuroendocrine differentiated prostate
+   cancer also qualifies, without requiring the word adenocarcinoma.
    "Gleason 4+5=9 adenocarcinoma with focal weak synaptophysin staining" belongs
    here, not in definitive NEPC or the poorly differentiated group.
 4. Conventional prostate adenocarcinoma: established adenocarcinoma without a

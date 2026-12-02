@@ -181,11 +181,13 @@ that omitted that context; NEPC also fixes marker spellings and late addenda.
 
 - **t1:** definitive small-cell carcinoma/cancer, large-cell NE, high-grade NE,
   or poorly differentiated NE carcinoma,
-  including mixed tumors with a confirmed NE carcinoma component. IHC alone
-  and transformation without a definitive carcinoma target do not qualify.
+  including mixed tumors with a confirmed NE carcinoma component and explicit
+  NE transformation of prostate cancer. IHC alone and generic lineage
+  plasticity do not qualify.
 - **t2:** explicitly poorly differentiated/dedifferentiated carcinoma plus NE
   features or positive NE tissue IHC. Gleason grade alone does not qualify.
-- **t3:** explicit prostate adenocarcinoma plus NE features or positive NE IHC.
+- **t3:** explicit prostate adenocarcinoma plus NE features or positive NE IHC,
+  or an established clinician diagnosis of NE differentiated prostate cancer.
   Gleason 4+5=9 with focal weak synaptophysin staining is t3, not t1/t2.
 - **t4:** documented prostate adenocarcinoma, completed review, and no gated NE
   evidence in the patient's extracted history. Cohort membership supplies
@@ -193,8 +195,10 @@ that omitted that context; NEPC also fixes marker spellings and late addenda.
 
 Pathology reports and explicit pathology summaries in clinician notes count.
 Established clinician small-cell cancer or definitive NE carcinoma diagnoses
-also set t1 without a pathology citation. Groups 2-4 still require pathology
-support; generic NEPC assertions and IHC alone do not set t1. Pairing
+also set t1 without a pathology citation. Explicit NE transformation of prostate
+cancer sets t1; explicit NE differentiated prostate cancer sets t3, including
+clinician diagnoses. Other group assignments require pathology support; generic
+NEPC assertions and IHC alone do not set t1. Pairing
 is within one note, rejects explicitly different specimen sites, and uses
 `onset.both_hold` for dates. `nepc_t*_supporting_quotes` retains both source
 passages for a combined finding. `nepc_tier` selects t1 > t2 > t3 > t4;

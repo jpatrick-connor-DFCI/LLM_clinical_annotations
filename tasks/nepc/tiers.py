@@ -6,7 +6,8 @@ NE features. Group 3 requires an explicit adenocarcinoma diagnosis and NE
 features or positive tissue markers; Gleason grade alone never sets group 2.
 Group 4 requires adenocarcinoma, no gated NE finding, and completed review.
 Cohort membership supplies clinical eligibility. Missing evidence is not a
-reference negative. Pathology reports and explicit pathology summaries count.
+reference negative. Pathology reports and explicit pathology summaries count;
+an established small-cell prostate cancer named for restaging also qualifies.
 
 The t1/t2/t3 flags can record different events in a patient's history;
 `nepc_tier` selects t1 > t2 > t3 > t4. Group 4 is assigned at patient rollup,
@@ -16,12 +17,13 @@ not to an isolated negative report in a patient with NE evidence elsewhere.
 import re
 
 from tasks.nepc.ne_gate import (
-    ADENO_TERM, MIXED_CUE, NE_TERM, PD_CARCINOMA, screen_asserted, screen_positive_ihc,
+    ADENO_TERM, MIXED_CUE, NE_TERM, PD_CARCINOMA, screen_asserted, screen_ne_quote,
+    screen_positive_ihc,
 )
 from tasks.ihc_polarity import flatten
 from tasks.onset import both_hold, date_interval
 
-TIER_VERSION = "nepc-tier-v3"
+TIER_VERSION = "nepc-tier-v6"
 TIERS = ("t1", "t2", "t3", "t4")
 
 PD_IHC_PAIR = "poorly_differentiated_carcinoma"
@@ -30,11 +32,18 @@ IHC = "positive_ne_ihc"
 NON_NE_TYPES = {PD_IHC_PAIR, ADENO}
 
 DEFINITIVE_NE = re.compile(
-    r"\b(?:small[\s-]?cell|oat[\s-]?cell)(?:\s+neuro[\s-]?endocrine)?\s+carcinoma\b|"
+    r"\b(?:small[\s-]?cell|oat[\s-]?cell)(?:[\s/]+neuro[\s-]?endocrine)?"
+    r"\s+(?:(?:prostate|prostatic)\s+)?(?:carcinoma|cancer)\b|"
     r"\b(?:large[\s-]?cell|high[\s-]+grade)\s+neuro[\s-]?endocrine\s+carcinoma\b",
     re.IGNORECASE,
 )
 NE_CARCINOMA = re.compile(r"\bneuro[\s-]?endocrine\s+carcinoma\b", re.IGNORECASE)
+RESTAGING = re.compile(r"\bre[\s-]?stag(?:ing|e)\b", re.IGNORECASE)
+SMALL_CELL_PROSTATE_CANCER = re.compile(
+    r"\bsmall[\s-]?cell\s+(?:prostate|prostatic)\s+(?:cancer|carcinoma)\b|"
+    r"\bsmall[\s-]?cell\s+(?:cancer|carcinoma)\s+of\s+(?:the\s+)?prostate\b",
+    re.IGNORECASE,
+)
 # The quote itself must link a pathology source to an established result;
 # an assessment/problem-list diagnosis or treatment choice alone is insufficient.
 PATHOLOGY_RESULT = re.compile(
@@ -54,6 +63,19 @@ def pathology_supported(row):
     )
 
 
+def restaging_supported(row):
+    """A restaging indication can name an established small-cell diagnosis."""
+    if row.get("note_type") not in {"Clinician", "Imaging"}:
+        return False
+    text = flatten(row["quote"])
+    if not screen_ne_quote(text, "nepc_diagnosis")[0]:
+        return False
+    return any(
+        RESTAGING.search(sentence) and asserted(sentence, SMALL_CELL_PROSTATE_CANCER)
+        for sentence in re.split(r"[.;!?]", text)
+    )
+
+
 def asserted(text, term):
     return screen_asserted(text, term)[0]
 
@@ -66,9 +88,9 @@ def has_ne_evidence(row):
 
 
 def finding_tiers(row):
-    """Groups supported by one gated, pathology-supported finding."""
+    """Groups supported by one gated finding and its source context."""
     if not pathology_supported(row):
-        return set()
+        return {"t1"} if restaging_supported(row) else set()
     kind, text = row["evidence_type"], flatten(row["quote"])
     if not has_ne_evidence(row):
         return set()
@@ -119,10 +141,12 @@ def _pair(diagnosis, ne):
 def patient_tiers(rows, *, complete=False):
     """Return supporting rows per group; only complete review can set group 4."""
     by_note = {}
+    out = {tier: [] for tier in TIERS}
     for row in rows:
         if pathology_supported(row):
             by_note.setdefault(row["note_uid"], []).append(row)
-    out = {tier: [] for tier in TIERS}
+        elif restaging_supported(row):
+            out["t1"].append(row)
     adeno_rows = []
     for note_rows in by_note.values():
         own = [(row, finding_tiers(row)) for row in note_rows]

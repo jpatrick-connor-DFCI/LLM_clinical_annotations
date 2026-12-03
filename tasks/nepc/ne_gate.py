@@ -54,7 +54,7 @@ from tasks.ihc_polarity import same_sentence_after as _same_sentence_after
 from tasks.ihc_polarity import same_sentence_before as _same_sentence_before
 from tasks.trial_guard import trial_boilerplate_reason
 
-NE_GATE_VERSION = "ne-gate-v7"
+NE_GATE_VERSION = "ne-gate-v8"
 
 # Any neuroendocrine/small-cell term. "non-small cell" is caught separately.
 NE_TERM = re.compile(
@@ -176,7 +176,7 @@ UNKNOWN_PRIMARY = re.compile(
 # An NE carcinoma written as one component of a mixed tumor.
 MIXED_CUE = re.compile(
     r"\b(?:mixed|admixed|combined|collision)\s+"
-    r"(?:(?:prostatic|prostate|acinar|ductal)\s+)?"
+    r"(?:(?:high[\s-]+grade|prostatic|prostate|acinar|ductal)\s+){0,3}"
     r"(?:adeno\w*|small[\s-]?cell|neuro[\s-]?endocrine)\b|"
     r"\badeno\w*\s+with\s+(?:an?\s+)?(?:[\w-]+\s+){0,3}?"
     r"(?:small[\s-]?cell|neuro[\s-]?endocrine)(?:\s+[\w-]+){0,2}?\s+component\b",

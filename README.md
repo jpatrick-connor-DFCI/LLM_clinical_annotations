@@ -156,7 +156,10 @@ with an earliest date, precision, evidence type, quote and supporting quotes:
 | `nepc_t4` | Conventional prostate adenocarcinoma: documented histology, completed review, and no gated NE evidence anywhere in the patient's extracted history. Existing cohort membership supplies clinical eligibility. Clinical aggressiveness alone does not exclude this reference group. |
 
 Pathology reports and clinician notes explicitly summarizing a pathology result
-qualify. Bare clinical assessments, generic NE features without established
+qualify. An asserted small-cell prostate cancer diagnosis in a clinician or
+imaging restaging indication also establishes t1 (e.g. "small-cell prostate
+cancer, restaging scan"). Mixed high-grade adenocarcinoma + small-cell/NE
+carcinoma remains t1. Other bare clinical assessments, generic NE features without established
 histology, and isolated IHC remain broad evidence but cannot establish a group.
 Adenocarcinoma and PD diagnoses can pair with NE evidence in the same note;
 explicitly different specimens or non-overlapping biopsy dates do not pair,
@@ -175,8 +178,8 @@ The legacy `nepc_status` remains a **broad NE-evidence label**, including IHC;
 **definitive NEPC** and `nepc_t4` for reference negatives. The existing primary
 subtype notebook uses tiers t1/t2/t3 for its NEPC precedence.
 
-Labels built under tier v5 should be rebuilt with `--rebuild-labels-only`
-(tier v3 rules restored), then the primary subtype notebook rerun; stored
+Rebuild existing labels with `--rebuild-labels-only` to apply tier v6,
+then rerun the primary subtype notebook; stored
 findings are reused without LLM calls.
 
 The collector now includes adenocarcinoma and prostate-histology triggers to

@@ -191,7 +191,9 @@ that omitted that context; NEPC also fixes marker spellings and late addenda.
   clinical eligibility. Clinical aggressiveness alone does not exclude t4.
 
 Pathology reports and explicit pathology summaries in clinician notes count;
-bare assessments and IHC without histology do not establish a group. Pairing
+an asserted small-cell prostate cancer diagnosis in a clinician or imaging
+restaging indication also establishes t1. Other bare assessments and IHC without
+histology do not establish a group. Pairing
 is within one note, rejects explicitly different specimen sites, and uses
 `onset.both_hold` for dates. `nepc_t*_supporting_quotes` retains both source
 passages for a combined finding. `nepc_tier` selects t1 > t2 > t3 > t4;

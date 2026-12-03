@@ -204,6 +204,50 @@ def test_clinician_requires_explicit_pathology_summary(quote, expected):
     assert _labels([row], {1: "ok"})[1]["nepc_tier"] == expected
 
 
+@pytest.mark.parametrize("note_type", ["Pathology", "Clinician", "Imaging"])
+@pytest.mark.parametrize("quote", [
+    "small-cell prostate cancer, restaging scan",
+    "Small cell prostatic carcinoma, restaging CT",
+    "Restaging small cell carcinoma of the prostate",
+])
+def test_established_small_cell_cancer_at_restaging_is_tier1(note_type, quote):
+    row = {**_row(("nepc_diagnosis", quote)), "note_type": note_type}
+    label = _labels([row], {1: "ok"})[1]
+    assert label["nepc_tier"] == "t1"
+    assert label["nepc_t1_quote"] == quote
+    assert label["nepc_t1_date"] == row["event_date"]
+
+
+@pytest.mark.parametrize("kind", ["mixed_ne_carcinoma", "nepc_diagnosis", "ne_differentiation",
+                                  "prostate_adenocarcinoma"])
+@pytest.mark.parametrize("note_type", ["Pathology", "Clinician"])
+@pytest.mark.parametrize("quote", [
+    "prostate biopsy showed mixed high grade prostate adenocarcinoma + small cell/neuroendocrine carcinoma",
+    "prostate biopsy showed mixed high-grade prostatic adenocarcinoma and neuroendocrine carcinoma",
+])
+def test_mixed_high_grade_biopsy_is_tier1_regardless_of_extracted_type(kind, note_type, quote):
+    row = {**_row((kind, quote)), "note_type": note_type}
+    label = _labels([row], {1: "ok"})[1]
+    assert label["nepc_tier"] == "t1"
+    assert label["nepc_t3"] is False
+    assert label["nepc_t1_quote"] == quote
+    assert label["nepc_t1_date"] == row["event_date"]
+
+
+@pytest.mark.parametrize("quote", [
+    "Possible small-cell prostate cancer, restaging scan",
+    "No small-cell prostate cancer, restaging scan",
+    "Small-cell prostate cancer is suspected, restaging scan",
+    "Small-cell lung cancer, restaging scan",
+    "Eligibility: small-cell prostate cancer, restaging scan",
+    "Neuroendocrine prostate cancer, restaging scan",
+    "Small-cell prostate cancer. Restaging for another malignancy",
+])
+def test_restaging_does_not_promote_unestablished_or_nonprostate_cancer(quote):
+    row = {**_row(("nepc_diagnosis", quote)), "note_type": "Imaging"}
+    assert _labels([row], {1: "ok"})[1]["nepc_tier"] == "unclassified"
+
+
 @pytest.mark.parametrize("diagnosis,tier", [(PD, "t2"), (ADENO, "t3")])
 def test_different_biopsy_dates_do_not_pair(diagnosis, tier):
     rows = [_row(diagnosis, date="2018-01-01"), _row(IHC, date="2024-01-01")]

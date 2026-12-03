@@ -468,6 +468,7 @@ builders (`RUN_BUILDERS`). The exception is
 Tier `t4`, unclassified, and missing tiers use the AVPC / PRAD fallback,
 including adjacent in the second label. Null inputs fall through to the next positive label, defaulting
 to `prad`. Each input's `labels.meta` must match the current gate/criteria/review-policy
-versions, otherwise it raises with a `--rebuild-labels-only` hint.
+versions, except that a mismatch only in an existing `ne_gate_version` is
+allowed. Other stale or missing versions raise with a `--rebuild-labels-only` hint.
 `primary_subtype_labels.meta.parquet` records each input's path, sha256 and
 label meta.

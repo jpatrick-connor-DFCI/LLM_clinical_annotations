@@ -250,8 +250,9 @@ Source flags retain their original meanings. Tier `t4`, unclassified, and
 missing NEPC tiers fall through; null inputs fall through to the next positive
 label, with `prad` as the default. `small_cell_discordant` flags
 patients whose AVPC C1 small-cell finding NEPC did not label, for manual
-review. Stale input labels (gate or criteria versions older than the code)
-raise; re-run that pipeline with `--rebuild-labels-only`. A
+review. A mismatch only in an existing `ne_gate_version` is allowed. Other
+stale or missing gate/criteria/review-policy versions raise; re-run that
+pipeline with `--rebuild-labels-only`. Original input metadata is retained. A
 `primary_subtype_labels.meta.parquet` sidecar records each input's sha256. The
 two columns the NEPC and AVPC tables share get a `nepc_` / `avpc_` prefix:
 `review_status` and `gate_rejections`.

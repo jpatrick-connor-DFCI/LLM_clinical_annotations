@@ -107,14 +107,46 @@ def test_null_explicit_avpc_statement_is_not_positive(paths, label_column, inclu
     assert by[7][label_column] == "prad"
 
 
-def test_stale_label_versions_raise(tmp_path, paths):
-    spec, _ = ps.PIPELINES["nepc"]
-    meta = read_metadata(ps.labels_meta_path(paths["nepc"]))
-    write_metadata(ps.labels_meta_path(paths["nepc"]), {**meta, "ne_gate_version": "ne-gate-v5"})
+@pytest.mark.parametrize("name", ps.PIPELINES)
+def test_ne_gate_only_change_is_allowed_and_preserves_provenance(paths, tmp_path, name):
+    meta_path = ps.labels_meta_path(paths[name])
+    meta = {**read_metadata(meta_path), "ne_gate_version": "ne-gate-v7"}
+    write_metadata(meta_path, meta)
+    merged, inputs = ps.build(paths)
+    assert merged.height == len(PATIENTS)
+    assert inputs[name]["meta"] == meta
+    output_meta = ps.write_outputs(merged, inputs, tmp_path / "merged.parquet")
+    assert '"ne_gate_version": "ne-gate-v7"' in read_metadata(output_meta)[f"{name}_labels_meta"]
+    assert read_metadata(meta_path) == meta
+
+
+@pytest.mark.parametrize("name,key", [
+    (name, key)
+    for name, (spec, _) in ps.PIPELINES.items()
+    for key in ps.expected_label_versions(spec)
+    if key != "ne_gate_version"
+])
+@pytest.mark.parametrize("ne_gate_changed", [False, True])
+def test_other_stale_label_versions_raise(paths, name, key, ne_gate_changed):
+    meta_path = ps.labels_meta_path(paths[name])
+    meta = {**read_metadata(meta_path), key: "old-version"}
+    if ne_gate_changed:
+        meta["ne_gate_version"] = "ne-gate-v7"
+    write_metadata(meta_path, meta)
     with pytest.raises(ValueError, match="rebuild-labels-only"):
         ps.build(paths)
     merged, _ = ps.build(paths, check_versions=False)
     assert merged.height == len(PATIENTS)
+
+
+@pytest.mark.parametrize("name", ps.PIPELINES)
+def test_missing_ne_gate_version_still_raises(paths, name):
+    meta_path = ps.labels_meta_path(paths[name])
+    meta = read_metadata(meta_path)
+    del meta["ne_gate_version"]
+    write_metadata(meta_path, meta)
+    with pytest.raises(ValueError, match="ne_gate_version"):
+        ps.build(paths)
 
 
 def test_missing_label_meta_raises(paths):

@@ -20,8 +20,9 @@ The t4 tier and unclassified NEPC results use the AVPC / prad fallback,
 including adjacent in the second label. All source flags are retained for inspection.
 
 Every input's `<prefix>_labels.meta.parquet` must record the gate and
-criteria versions the current code would write: stale labels raise with a
-`--rebuild-labels-only` hint instead of merging silently. The merged output
+criteria versions the current code would write, except that a change only to
+an existing `ne_gate_version` is allowed. Other stale labels raise with a
+`--rebuild-labels-only` hint. The merged output
 gets a `.meta.parquet` recording each input's path, sha256 and label meta.
 """
 
@@ -68,7 +69,7 @@ def expected_label_versions(spec):
 
 
 def check_label_versions(name, labels_path):
-    """Return the input's label meta; raise if it is missing or stale."""
+    """Return source metadata; allow only an existing NE-gate-only mismatch."""
     spec, runner = PIPELINES[name]
     meta_path = labels_meta_path(labels_path)
     meta = read_metadata(meta_path)
@@ -80,7 +81,8 @@ def check_label_versions(name, labels_path):
         for key, value in expected_label_versions(spec).items()
         if meta.get(key) != value
     }
-    if stale:
+    ne_gate_only = set(stale) == {"ne_gate_version"} and bool(meta.get("ne_gate_version"))
+    if stale and not ne_gate_only:
         raise ValueError(f"{name} labels at {labels_path} are stale {stale}; {hint}")
     return meta
 
